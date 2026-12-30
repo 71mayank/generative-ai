@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>GenAI Lab — Chat</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+        :root{
+            --bg:#0f1720;
+            --panel:#0b1220;
+            --muted:#98a0ad;
+            --accent:#10a37f;
+            --user:#0b84ff;
+            --ai:#111827;
+            --bubble-user:#053b7a;
+            --bubble-ai:#0e1722;
+            --card:#0b1220;
+            --glass: rgba(255,255,255,0.03);
+        }
+        .light {
+            --bg:#f6f8fa;
+            --panel:#ffffff;
+            --muted:#6b7280;
+            --accent:#0f766e;
+            --user:#0a66ff;
+            --ai:#f3f4f6;
+            --bubble-user:#dbeafe;
+            --bubble-ai:#ffffff;
+            --card:#ffffff;
+            --glass: rgba(0,0,0,0.03);
+        }
+
+        html,body{height:100%;margin:0;background:var(--bg);font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+        .app{display:flex;height:100vh;color:#e6eef6;}
+        /* SIDEBAR */
+        .sidebar{
+            width:300px;background:linear-gradient(180deg,var(--panel), #071023);padding:18px 14px;box-sizing:border-box;border-right:1px solid rgba(255,255,255,0.03);
+            display:flex;flex-direction:column;gap:12px;
+        }
+        .brand{display:flex;align-items:center;gap:10px}
+        .logo{
+            width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,#0ea5a4,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700;color:white;font-family:monospace;
+        }
+        .brand h1{font-size:14px;margin:0}
+        .controls{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+        .select, .small{
+            background:var(--card);border:1px solid rgba(255,255,255,0.03);color:inherit;padding:8px;border-radius:8px;font-size:13px;width:100%;
+        }
+
+        .preset-list{display:flex;flex-direction:column;gap:8px;overflow:auto;padding-top:8px}
+        .preset{
+            background:var(--glass);padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.02);font-size:13px;color:var(--muted);cursor:pointer;
+        }
+        .preset:hover{box-shadow:0 6px 18px rgba(2,6,23,0.6);color:var(--accent)}
+        .sidebar-footer{margin-top:auto;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center;justify-content:space-between}
+
+        /* MAIN */
+        .main{flex:1;display:flex;flex-direction:column;}
+        .topbar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:transparent;border-bottom:1px solid rgba(255,255,255,0.02);}
+        .title{font-size:16px}
+        .main-area{flex:1;padding:20px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+        .chat{flex:1;overflow:auto;padding-right:6px;display:flex;flex-direction:column;gap:12px}
+        .msg-row{display:flex;gap:12px;align-items:flex-end}
+        .msg-user{margin-left:auto;max-width:75%;}
+        .msg-ai{margin-right:auto;max-width:75%;}
+        .bubble{
+            padding:12px 14px;border-radius:12px;color:var(--muted);font-size:14px;line-height:1.4;box-shadow:0 4px 18px rgba(2,6,23,0.5);
+        }
+        .bubble.user{background:linear-gradient(180deg,var(--bubble-user),#073b86);color:white;}
+        .bubble.ai{background:var(--bubble-ai);color:var(--muted);border:1px solid rgba(255,255,255,0.02)}
+        .meta{font-size:12px;color:var(--muted);margin-top:6px}
+        .inputbar{display:flex;gap:8px;padding:12px;border-top:1px solid rgba(255,255,255,0.02);align-items:center}
+        .textarea{
+            flex:1;background:transparent;border:1px dashed rgba(255,255,255,0.05);padding:12px;border-radius:10px;color:inherit;min-height:56px;font-family:inherit;font-size:14px;
+        }
+        .send-btn{background:var(--accent);border:none;color:white;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+        .send-btn:disabled{opacity:0.5;cursor:not-allowed}
+        .small-btn{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:8px;border-radius:8px;cursor:pointer}
+
+        /* session export banner */
+        .banner{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:#062a4a;padding:10px 14px;border-radius:8px;color:#d9f7ff;font-size:13px;display:none}
+        .light .banner{background:#e6f6f6;color:#0a4340}
+
+        /* responsive */
+        @media (max-width:900px){
+            .sidebar{display:none}
+            .main{margin-left:0}
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="logo">GL</div>
+            <div>
+                <h1>GenAI Lab</h1>
+                <div style="font-size:12px;color:var(--muted)">Workshop playground</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <label style="font-size:13px;color:var(--muted)">Mode / Endpoint</label>
+            <select id="endpoint" class="select" title="Pick demo endpoint">
+                <option value="rag">RAG Retrieval (/rag)</option>
+                <option value="codegen">Code Generation (/codegen)</option>
+                <option value="bug">Bug Explanation (/bug)</option>
+                <option value="nl2sql">Natural Language → SQL (/nl2sql)</option>
+                <option value="logs">Log Summarization (/logs)</option>
+            </select>
+
+            <label style="font-size:13px;color:var(--muted)">Quick Presets</label>
+            <div class="preset-list" id="presets">
+                <div class="preset" onclick="applyPreset('Explain RAG with examples')">Explain RAG (short)</div>
+                <div class="preset" onclick="applyPreset('Generate a Java function to validate email addresses')">Code: validate email</div>
+                <div class="preset" onclick="applyPreset('Analyze this stacktrace: NullPointerException at MyService.java:123')">Bug: NPE</div>
+                <div class="preset" onclick="applyPreset('Write SQL to count shipped orders by country')">NL→SQL: count shipped</div>
+                <div class="preset" onclick="applyPreset('Summarize logs and suggest immediate mitigations')">Logs: summary</div>
+            </div>
+        </div>
+
+        <div class="sidebar-footer">
+            <div style="display:flex;gap:8px;align-items:center">
+                <button class="small-btn" onclick="toggleTheme()">Theme</button>
+                <button class="small-btn" onclick="downloadSession()">Save</button>
+            </div>
+            <div style="text-align:right;font-size:12px;color:var(--muted)">Local demo • LLaMA2</div>
+        </div>
+    </div>
+
+    <div class="main">
+        <div class="topbar">
+            <div class="title">Chat — GenAI Lab</div>
+            <div style="display:flex;gap:10px;align-items:center">
+                <div id="status" style="font-size:13px;color:var(--muted)">Server: <span id="serverState">Unknown</span></div>
+            </div>
+        </div>
+
+        <div class="main-area">
+            <div id="chat" class="chat"></div>
+
+            <div class="inputbar">
+                <textarea id="userInput" class="textarea" placeholder="Type a message (Shift+Enter for newline)"></textarea>
+                <button id="sendBtn" class="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="banner" class="banner">Session saved — download started</div>
+
+<script>
+    // Change if your GenAILab server runs on different port
+    const API_BASE = 'http://localhost:8000';
+    // conversation history
+    const history = [];
+    let isDark = true;
+
+    // Utility: escape for JSON string insertion
+    function esc(s){ return s.replace(/["\\]/g,'\\$&').replace(/\n/g,'\\n'); }
+
+    // Ping server on load to set status
+    async function pingServer(){
+        try {
+            const res = await fetch(API_BASE + '/rag', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({input:'ping'})});
+            const text = await res.text();
+            document.getElementById('serverState').textContent = res.ok ? 'OK' : 'Error';
+            // don't parse further — response may vary
+        } catch(e){
+            document.getElementById('serverState').textContent = 'Down';
+        }
+    }
+    pingServer();
+
+    // Apply quick preset
+    function applyPreset(text){
+        document.getElementById('userInput').value = text;
+        document.getElementById('userInput').focus();
+    }
+
+    // Render single message
+    function renderMessage(role, text, meta){
+        const chat = document.getElementById('chat');
+        const row = document.createElement('div');
+        row.className = 'msg-row ' + (role==='user' ? 'msg-user' : 'msg-ai');
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble ' + (role==='user' ? 'user' : 'ai');
+        bubble.innerText = text;
+        row.appendChild(bubble);
+        chat.appendChild(row);
+        // scroll to bottom
+        chat.scrollTop = chat.scrollHeight + 200;
+    }
+
+    // Send message -> call API
+    async function sendMessage(){
+        const btn = document.getElementById('sendBtn');
+        const txt = document.getElementById('userInput');
+        const input = txt.value.trim();
+        if(!input) return;
+        const endpoint = document.getElementById('endpoint').value;
+
+        // add user bubble
+        renderMessage('user', input);
+        history.push({role:'user', endpoint, input, ts:new Date().toISOString()});
+        txt.value=''; txt.focus();
+
+        // show interim AI bubble (loading)
+        const loadingId = 'loading-' + Date.now();
+        renderMessage('ai', '⏳ Thinking...');
+        const chatDiv = document.getElementById('chat');
+        const loadingElem = chatDiv.lastChild; // last bubble we added
+
+        btn.disabled = true;
+
+        try {
+            const res = await fetch(`${API_BASE}/${endpoint}`, {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({ input })
+            });
+
+            const raw = await res.text();
+            let data;
+            try{ data = JSON.parse(raw); } catch(e){ data = { response: raw }; }
+
+            const reply = data.response || data.error || '⚠️ Unexpected response format';
+            // replace loading bubble with actual content
+            loadingElem.querySelector('.bubble').innerText = reply;
+            history.push({role:'assistant', endpoint, input, response:reply, ts:new Date().toISOString()});
+        } catch(err){
+            loadingElem.querySelector('.bubble').innerText = '❌ Error: ' + err.message;
+            history.push({role:'assistant', endpoint, input, response:'Error: '+err.message, ts:new Date().toISOString()});
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // Theme toggle
+    function toggleTheme(){
+        isDark = !isDark;
+        document.body.classList.toggle('light', !isDark);
+        // update CSS vars maybe, but we use class switch
+    }
+
+    // Download session (export as TXT)
+    function downloadSession(){
+        if(history.length===0){ alert('No session history yet.'); return; }
+        let txt = '=== GenAI Lab Session ===\n\n';
+        for (const item of history){
+            if(item.role==='user'){
+                txt += `[${item.ts}] (${item.endpoint}) USER:\n${item.input}\n\n`;
+            } else {
+                txt += `[${item.ts}] (${item.endpoint}) ASSISTANT:\n${item.response}\n\n---\n\n`;
+            }
+        }
+        const blob = new Blob([txt], {type:'text/plain;charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'genai_session.txt'; document.body.appendChild(a); a.click();
+        a.remove(); URL.revokeObjectURL(url);
+        // show banner
+        const b = document.getElementById('banner'); b.style.display='block';
+        setTimeout(()=>b.style.display='none', 2200);
+    }
+
+    // expose for sidebar buttons
+    window.toggleTheme = toggleTheme;
+    window.downloadSession = downloadSession;
+    window.applyPreset = applyPreset;
+</script>
+</body>
+</html>

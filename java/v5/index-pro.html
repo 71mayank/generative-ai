@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GenAI Lab Playground</title>
+    <style>
+        body {
+            font-family: 'Fira Code', monospace;
+            margin: 0;
+            padding: 0;
+            background: #1e1e1e;
+            color: #ddd;
+            transition: background 0.3s, color 0.3s;
+        }
+        .light-mode {
+            background: #f7f7f7;
+            color: #222;
+        }
+        header {
+            background: #007acc;
+            color: white;
+            padding: 1em;
+            font-size: 1.3em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .toggle-btn {
+            background: transparent;
+            color: white;
+            border: 1px solid white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .container {
+            display: flex;
+            height: calc(100vh - 60px);
+        }
+        .sidebar {
+            width: 250px;
+            background: #252526;
+            color: #ccc;
+            padding: 15px;
+            box-sizing: border-box;
+        }
+        .light-mode .sidebar {
+            background: #eaeaea;
+            color: #222;
+        }
+        .main {
+            flex-grow: 1;
+            padding: 15px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+        label, select, textarea, button {
+            display: block;
+            margin-top: 10px;
+            width: 100%;
+        }
+        select, textarea, button {
+            padding: 10px;
+            border-radius: 5px;
+            font-family: inherit;
+            font-size: 14px;
+            border: 1px solid #555;
+            background: #1e1e1e;
+            color: #eee;
+        }
+        .light-mode select,
+        .light-mode textarea,
+        .light-mode button {
+            background: #fff;
+            color: #000;
+            border: 1px solid #ccc;
+        }
+        textarea {
+            height: 120px;
+            resize: vertical;
+        }
+        button {
+            background: #007acc;
+            border: none;
+            color: white;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        button:hover {
+            background: #005f99;
+        }
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #444;
+            overflow-x: auto;
+        }
+        .tab {
+            padding: 10px 15px;
+            cursor: pointer;
+            background: #2d2d2d;
+            border-right: 1px solid #444;
+        }
+        .tab.active {
+            background: #1e1e1e;
+            font-weight: bold;
+            color: #4fc3f7;
+        }
+        .tab-content {
+            padding: 15px;
+            white-space: pre-wrap;
+            background: #1e1e1e;
+            border-radius: 6px;
+            margin-top: 10px;
+            border: 1px solid #444;
+            min-height: 150px;
+            overflow-y: auto;
+        }
+        .light-mode .tab-content {
+            background: #fff;
+            border: 1px solid #ccc;
+        }
+        .loading {
+            font-style: italic;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <span>💻 GenAI Lab Playground</span>
+    <button class="toggle-btn" onclick="toggleTheme()">🌙 Dark</button>
+</header>
+
+<div class="container">
+    <div class="sidebar">
+        <label for="endpoint">Choose Endpoint:</label>
+        <select id="endpoint">
+            <option value="rag">RAG Retrieval (/rag)</option>
+            <option value="codegen">Code Generation (/codegen)</option>
+            <option value="bug">Bug Explanation (/bug)</option>
+            <option value="nl2sql">Natural Language → SQL (/nl2sql)</option>
+            <option value="logs">Log Summarization (/logs)</option>
+        </select>
+
+        <label for="input">Your Input:</label>
+        <textarea id="input" placeholder="Type your question, code, or logs here..."></textarea>
+
+        <button onclick="sendRequest()">🚀 Run</button>
+    </div>
+
+    <div class="main">
+        <div class="tabs" id="tabs"></div>
+        <div id="tabContents"></div>
+    </div>
+</div>
+
+<script>
+    let tabCounter = 0;
+    let activeTabId = null;
+
+    async function sendRequest() {
+        const endpoint = document.getElementById("endpoint").value;
+        const input = document.getElementById("input").value.trim();
+        if (!input) {
+            alert("Please enter some input.");
+            return;
+        }
+
+        const tabId = "tab-" + (++tabCounter);
+
+        // Create tab
+        const tabsDiv = document.getElementById("tabs");
+        const tab = document.createElement("div");
+        tab.className = "tab";
+        tab.textContent = `${endpoint} #${tabCounter}`;
+        tab.onclick = () => switchTab(tabId);
+        tabsDiv.appendChild(tab);
+
+        // Create tab content
+        const contentsDiv = document.getElementById("tabContents");
+        const content = document.createElement("div");
+        content.className = "tab-content";
+        content.id = tabId;
+        content.innerHTML = "<span class='loading'>⏳ Thinking...</span>";
+        contentsDiv.appendChild(content);
+
+        switchTab(tabId); // activate new tab
+
+        try {
+            const res = await fetch(`http://localhost:8000/${endpoint}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ input })
+            });
+
+            const text = await res.text();
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch {
+                data = { response: text };
+            }
+
+            const aiReply = data.response || data.error || "⚠️ Unexpected response format.";
+            content.textContent = `> ${input}\n\n${aiReply}`;
+
+        } catch (err) {
+            content.textContent = "❌ Error: " + err.message;
+        }
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
+
+        const activeTab = document.querySelector(`#${tabId}`);
+        if (activeTab) activeTab.style.display = "block";
+
+        const tabIndex = tabId.split("-")[1];
+        const activeTabElement = [...document.querySelectorAll(".tab")][tabIndex - 1];
+        if (activeTabElement) activeTabElement.classList.add("active");
+
+        activeTabId = tabId;
+    }
+
+    function toggleTheme() {
+        document.body.classList.toggle("light-mode");
+        const btn = document.querySelector(".toggle-btn");
+        btn.textContent = document.body.classList.contains("light-mode") ? "🌙 Dark" : "☀️ Light";
+    }
+</script>
+</body>
+</html>

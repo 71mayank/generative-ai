@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GenAI Lab Chat</title>
+    <style>
+        body {
+            font-family: "Fira Code", monospace;
+            background: linear-gradient(120deg, #e3f2fd, #e8f5e9);
+            color: #1a237e;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+        }
+
+        header {
+            background: #4caf50;
+            color: white;
+            padding: 12px 20px;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 10;
+        }
+
+        header select {
+            padding: 6px;
+            border-radius: 6px;
+            border: none;
+            font-size: 14px;
+        }
+
+        #sidebar {
+            width: 250px;
+            background: #f1f8e9;
+            padding: 70px 15px 15px 15px; /* push below header */
+            border-right: 2px solid #c8e6c9;
+            overflow-y: auto;
+        }
+
+        #sidebar h2 {
+            font-size: 16px;
+            margin: 15px 0 8px 0;
+            border-bottom: 1px solid #aed581;
+            padding-bottom: 4px;
+        }
+
+        .preset {
+            background: #bbdefb;
+            margin: 6px 0;
+            padding: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+
+        .preset:hover {
+            background: #90caf9;
+        }
+
+        #main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding-top: 60px; /* leave space for header */
+        }
+
+        #chat {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .msg {
+            margin: 10px 0;
+            padding: 12px 16px;
+            border-radius: 12px;
+            max-width: 70%;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+
+        .user {
+            background: #bbdefb;
+            margin-left: auto;
+        }
+
+        .bot {
+            background: #c8e6c9;
+            margin-right: auto;
+        }
+
+        footer {
+            display: flex;
+            padding: 10px;
+            background: #e3f2fd;
+            border-top: 2px solid #90caf9;
+        }
+
+        footer input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #90caf9;
+            font-size: 14px;
+        }
+
+        footer button {
+            margin-left: 10px;
+            padding: 12px 20px;
+            background: #2196f3;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        footer button:hover {
+            background: #1976d2;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <span>GenAI Lab — Engineering AI Workshop</span>
+    <select id="backend">
+        <option value="ollama">Local Ollama</option>
+        <option value="openai">OpenAI GPT</option>
+    </select>
+</header>
+
+<div id="sidebar">
+    <h2>Server Status</h2>
+    <div id="status">Loading...</div>
+
+    <h2>Endpoints</h2>
+    <div id="endpoints">Loading...</div>
+
+    <h2>Presets</h2>
+    <div id="presetList">Loading...</div>
+</div>
+
+<div id="main">
+    <div id="chat"></div>
+    <footer>
+        <input id="userInput" type="text" placeholder="Type your message..." />
+        <button onclick="sendMsg()">Send</button>
+    </footer>
+</div>
+
+<script>
+    const chat = document.getElementById("chat");
+    const backendSelect = document.getElementById("backend");
+
+    async function sendMsg() {
+        const inputEl = document.getElementById("userInput");
+        const text = inputEl.value.trim();
+        if (!text) return;
+        inputEl.value = "";
+
+        addMsg("user", text);
+        await callBackend(text, "rag"); // default rag for free text
+    }
+
+    async function sendPreset(presetText, endpoint) {
+        addMsg("user", presetText);
+        await callBackend(presetText, endpoint);
+    }
+
+    async function callBackend(text, endpoint="rag") {
+        const backend = backendSelect.value;
+        let url = `http://localhost:8000/${endpoint}`;
+
+        if (backend === "openai") {
+            url = "http://localhost:8000/openai";
+        }
+
+        try {
+            const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ input: text })
+            });
+            const data = await res.json();
+            const reply = data.response || data.error || "⚠️ Unexpected response.";
+            addMsg("bot", reply);
+        } catch (err) {
+            addMsg("bot", "❌ Error: " + err.message);
+        }
+    }
+
+    function addMsg(role, text) {
+        const div = document.createElement("div");
+        div.className = "msg " + role;
+        div.textContent = text;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    async function loadHealth() {
+        try {
+            const res = await fetch("http://localhost:8000/health");
+            const data = await res.json();
+            document.getElementById("status").textContent = data.status;
+            document.getElementById("endpoints").textContent = data.endpoints.join(", ");
+        } catch {
+            document.getElementById("status").textContent = "❌ Failed";
+            document.getElementById("endpoints").textContent = "-";
+        }
+    }
+
+    async function loadPresets() {
+        try {
+            const res = await fetch("http://localhost:8000/presets");
+            const data = await res.json();
+            const list = document.getElementById("presetList");
+            list.innerHTML = "";
+            data.presets.forEach(p => {
+                const div = document.createElement("div");
+                div.className = "preset";
+                div.textContent = p.name;
+                div.onclick = () => sendPreset(p.prompt, p.endpoint);
+                list.appendChild(div);
+            });
+        } catch {
+            document.getElementById("presetList").textContent = "❌ Failed to load presets";
+        }
+    }
+
+    // Run on load
+    loadHealth();
+    loadPresets();
+</script>
+</body>
+</html>

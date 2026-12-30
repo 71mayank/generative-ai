@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GenAI Lab</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 2em;
+            background: #f7f7f7;
+        }
+        h1 {
+            color: #333;
+        }
+        .container {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            max-width: 600px;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 8px;
+            font-size: 14px;
+        }
+        select, button {
+            padding: 8px 12px;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        .response-box {
+            margin-top: 20px;
+            padding: 15px;
+            background: #eef;
+            border-radius: 6px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>GenAI Lab Playground</h1>
+
+    <label for="endpoint">Choose Endpoint:</label>
+    <select id="endpoint">
+        <option value="rag">/rag</option>
+        <option value="codegen">/codegen</option>
+        <option value="bug">/bug</option>
+        <option value="nl2sql">/nl2sql</option>
+        <option value="logs">/logs</option>
+    </select>
+
+    <br><br>
+    <label for="input">Your Input:</label>
+    <textarea id="input" placeholder="Type your question, code, or logs here..."></textarea>
+
+    <br>
+    <button onclick="sendRequest()">Send</button>
+
+    <div id="response" class="response-box" style="display:none;"></div>
+</div>
+
+<script>
+    async function sendRequest() {
+        const endpoint = document.getElementById("endpoint").value;
+        const input = document.getElementById("input").value.trim();
+        const responseBox = document.getElementById("response");
+
+        if (!input) {
+            alert("Please enter some input.");
+            return;
+        }
+
+        responseBox.style.display = "block";
+        responseBox.textContent = "⏳ Sending request...";
+
+        try {
+            const res = await fetch(`http://localhost:8000/${endpoint}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ input })
+
+        });
+
+            const text = await res.text();
+            responseBox.textContent = text;
+        } catch (err) {
+            responseBox.textContent = "❌ Error: " + err.message;
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GenAI Lab Playground</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f4f6f8;
+            color: #333;
+            transition: background 0.3s, color 0.3s;
+        }
+        .dark-mode {
+            background: #1e1e1e;
+            color: #f1f1f1;
+        }
+        header {
+            background: #4a90e2;
+            color: white;
+            padding: 1em;
+            text-align: center;
+            font-size: 1.4em;
+            font-weight: bold;
+        }
+        .container {
+            max-width: 800px;
+            margin: 2em auto;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: background 0.3s, color 0.3s;
+        }
+        .dark-mode .container {
+            background: #2a2a2a;
+        }
+        label {
+            font-weight: bold;
+        }
+        select, textarea, button {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        button {
+            background: #4a90e2;
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #357ABD;
+        }
+        .response-box {
+            margin-top: 20px;
+            padding: 15px;
+            background: #eef6ff;
+            border-left: 4px solid #4a90e2;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            min-height: 60px;
+        }
+        .dark-mode .response-box {
+            background: #2e3a4a;
+            border-left: 4px solid #81c3f8;
+        }
+        .loading {
+            font-style: italic;
+            color: #666;
+        }
+        .dark-mode .loading {
+            color: #aaa;
+        }
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .toggle-btn {
+            background: #fff;
+            color: #4a90e2;
+            border: 1px solid #4a90e2;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .dark-mode .toggle-btn {
+            background: #4a90e2;
+            color: #fff;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+<header>
+    GenAI Lab Playground
+</header>
+
+<div class="container">
+    <div class="top-bar">
+        <h2>Experiment with AI Endpoints</h2>
+        <button class="toggle-btn" onclick="toggleTheme()">🌙 Dark</button>
+    </div>
+
+    <label for="endpoint">Choose Endpoint:</label>
+    <select id="endpoint">
+        <option value="rag">RAG Retrieval (/rag)</option>
+        <option value="codegen">Code Generation (/codegen)</option>
+        <option value="bug">Bug Explanation (/bug)</option>
+        <option value="nl2sql">Natural Language → SQL (/nl2sql)</option>
+        <option value="logs">Log Summarization (/logs)</option>
+    </select>
+
+    <br><br>
+    <label for="input">Your Input:</label>
+    <textarea id="input" placeholder="Type your question, code, or logs here..."></textarea>
+
+    <br>
+    <button onclick="sendRequest()">🚀 Run</button>
+
+    <div id="response" class="response-box" style="display:none;"></div>
+</div>
+
+<script>
+    async function sendRequest() {
+        const endpoint = document.getElementById("endpoint").value;
+        const input = document.getElementById("input").value.trim();
+        const responseBox = document.getElementById("response");
+
+        if (!input) {
+            alert("Please enter some input.");
+            return;
+        }
+
+        responseBox.style.display = "block";
+        responseBox.innerHTML = "<span class='loading'>⏳ Thinking...</span>";
+
+        try {
+            const res = await fetch(`http://localhost:8000/${endpoint}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ input })
+            });
+
+            const text = await res.text();
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch (e) {
+                data = { response: text }; // fallback if not JSON
+            }
+
+            // Show only the "response" field from Ollama JSON
+            const aiReply = data.response || data.error || "⚠️ Unexpected response format.";
+            responseBox.textContent = aiReply;
+
+        } catch (err) {
+            responseBox.textContent = "❌ Error: " + err.message;
+        }
+    }
+
+    function toggleTheme() {
+        document.body.classList.toggle("dark-mode");
+        const btn = document.querySelector(".toggle-btn");
+        btn.textContent = document.body.classList.contains("dark-mode") ? "☀️ Light" : "🌙 Dark";
+    }
+</script>
+</body>
+</html>
