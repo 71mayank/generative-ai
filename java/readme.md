@@ -1,4 +1,4 @@
-# GenAI Lab
+# GenAI Lab - Java
 
 A progressive Java-based Generative AI workshop repository. The latest implementation, [`v6`](./v6), provides a dependency-free HTTP API for RAG, code generation, bug analysis, NL-to-SQL, log summarization, local Ollama models, OpenAI, and a small browser UI.
 

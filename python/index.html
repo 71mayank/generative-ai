@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GenAI Lab</title>
+    <style>
+        body { font-family: "Segoe UI", sans-serif; margin: 0; background: #f8fbf9; color: #222; }
+        header { background: linear-gradient(90deg, #6ec1e4, #7ed957); padding: 1rem; color: white; text-align: center; font-size: 1.4rem; font-weight: bold; }
+        #container { display: flex; height: calc(100vh - 60px); }
+        nav { width: 200px; background: #eef7f1; border-right: 1px solid #ccc; padding: 1rem; }
+        nav button { display: block; width: 100%; margin: 0.5rem 0; padding: 0.5rem; border: none; border-radius: 6px; background: #d8f3dc; cursor: pointer; }
+        nav button.active { background: #7ed957; color: white; font-weight: bold; }
+        main { flex: 1; padding: 1rem; overflow-y: auto; }
+        section { display: none; }
+        section.active { display: block; }
+        .panel { margin: 1rem 0; padding: 1rem; border: 1px solid #ccc; border-radius: 6px; background: white; }
+        textarea, input[type="text"] { width: 100%; padding: 0.8rem; margin: 0.5rem 0; font-size: 1rem; border: 1px solid #bbb; border-radius: 6px; box-sizing: border-box; }
+        .response-box { white-space: pre-wrap; background: #f0f9ff; border: 1px solid #cce5ff; padding: 1rem; border-radius: 6px; margin-top: 0.5rem; }
+        footer { padding: 0.5rem; text-align: center; font-size: 0.8rem; color: #666; border-top: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+<header>GenAI Lab - Python</header>
+<div id="container">
+    <nav>
+        <button onclick="switchTab('chat')" class="active">Chat</button>
+        <button onclick="switchTab('rag')">RAG</button>
+        <button onclick="switchTab('openai')">OpenAI</button>
+        <button onclick="switchTab('training')">Training</button>
+        <hr>
+        <button onclick="checkStatus()">Server Status</button>
+    </nav>
+    <main>
+        <section id="chat" class="active">
+            <h2>Chat</h2>
+            <textarea id="chatInput" rows="4" placeholder="Ask the Ollama model..."></textarea>
+            <button onclick="sendRequest('/codegen','chatInput','chatResponse')">Send</button>
+            <div id="chatResponse" class="response-box"></div>
+        </section>
+        <section id="rag">
+            <h2>RAG</h2>
+            <textarea id="ragInput" rows="4" placeholder="Ask using retrieval..."></textarea>
+            <button onclick="sendRequest('/rag','ragInput','ragResponse')">Send</button>
+            <div id="ragResponse" class="response-box"></div>
+        </section>
+        <section id="openai">
+            <h2>OpenAI</h2>
+            <textarea id="openaiInput" rows="4" placeholder="Send a prompt to OpenAI..."></textarea>
+            <button onclick="sendRequest('/openai','openaiInput','openaiResponse')">Send</button>
+            <div id="openaiResponse" class="response-box"></div>
+        </section>
+        <section id="training">
+            <h2>Training</h2>
+            <div class="panel">
+                <h3>Train</h3>
+                <input id="trainId" type="text" placeholder="Dataset ID (e.g., faq)">
+                <textarea id="trainData" rows="6" placeholder="Paste training data here..."></textarea>
+                <button onclick="train()">Train</button>
+                <div id="trainResponse" class="response-box"></div>
+            </div>
+            <div class="panel">
+                <h3>Test</h3>
+                <input id="testId" type="text" placeholder="Dataset ID">
+                <textarea id="testInput" rows="4" placeholder="Ask a test query..."></textarea>
+                <button onclick="test()">Test</button>
+                <div id="testResponse" class="response-box"></div>
+            </div>
+            <div class="panel">
+                <h3>Training Log</h3>
+                <div id="trainLog" class="response-box"></div>
+            </div>
+        </section>
+    </main>
+</div>
+<footer>GenAI Lab Demo - Python Edition</footer>
+
+<script>
+    function switchTab(id) {
+        document.querySelectorAll("nav button").forEach(button => button.classList.remove("active"));
+        document.querySelectorAll("section").forEach(section => section.classList.remove("active"));
+        document.querySelector(`nav button[onclick*="${id}"]`).classList.add("active");
+        document.getElementById(id).classList.add("active");
+    }
+
+    async function sendRequest(endpoint, inputId, outputId) {
+        const input = document.getElementById(inputId).value;
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({input})
+            });
+            const data = await response.json();
+            document.getElementById(outputId).textContent =
+                data.response || JSON.stringify(data, null, 2);
+        } catch (error) {
+            document.getElementById(outputId).textContent = "Error: " + error;
+        }
+    }
+
+    async function train() {
+        const id = document.getElementById("trainId").value;
+        const data = document.getElementById("trainData").value;
+        const response = await fetch("/train", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({id, data})
+        });
+        const result = await response.json();
+        document.getElementById("trainResponse").textContent = JSON.stringify(result, null, 2);
+        if (response.ok) document.getElementById("trainLog").textContent += `Trained ${id}\n`;
+    }
+
+    async function test() {
+        const id = document.getElementById("testId").value;
+        const input = document.getElementById("testInput").value;
+        const response = await fetch("/test", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({id, input})
+        });
+        const result = await response.json();
+        document.getElementById("testResponse").textContent =
+            result.response || JSON.stringify(result, null, 2);
+    }
+
+    async function checkStatus() {
+        try {
+            const response = await fetch("/health");
+            const data = await response.json();
+            alert("Server Status:\n" + JSON.stringify(data, null, 2));
+        } catch (error) {
+            alert("Server not reachable: " + error);
+        }
+    }
+</script>
+</body>
+</html>
