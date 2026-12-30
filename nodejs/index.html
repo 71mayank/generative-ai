@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GenAI Lab - Node.js</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #172a35; background: #f2f7f6; }
+    body { max-width: 860px; padding: 1.5rem; margin: auto; }
+    h1 { margin-bottom: .2rem; }
+    .panel { background: white; border: 1px solid #cededb; border-radius: .7rem; padding: 1.3rem; margin: 1rem 0; }
+    label { display: block; font-weight: 600; margin: 1rem 0 .4rem; }
+    select, textarea, button { font: inherit; }
+    select, textarea { box-sizing: border-box; width: 100%; padding: .6rem; border: 1px solid #9aafac; border-radius: .3rem; }
+    textarea { min-height: 10rem; font-family: monospace; }
+    button { background: #176f65; color: white; border: 0; border-radius: .3rem; padding: .65rem 1rem; margin: .7rem .4rem 0 0; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #eaf3f1; padding: 1rem; border-radius: .3rem; }
+    .hint { color: #3c5754; }
+  </style>
+</head>
+<body>
+  <h1>GenAI Lab</h1>
+  <p class="hint">Explore the v6 endpoints with sample data. Mock mode needs no model or API key.</p>
+  <div class="panel">
+    <label for="endpoint">Endpoint</label>
+    <select id="endpoint">
+      <option value="/health">GET /health</option>
+      <option value="/presets">GET /presets</option>
+      <option value="/rag">POST /rag</option>
+      <option value="/codegen">POST /codegen</option>
+      <option value="/bug">POST /bug</option>
+      <option value="/nl2sql">POST /nl2sql</option>
+      <option value="/logs">POST /logs</option>
+      <option value="/openai">POST /openai</option>
+      <option value="/train">POST /train</option>
+      <option value="/test">POST /test</option>
+    </select>
+    <label for="mode">Model mode</label>
+    <select id="mode">
+      <option value="mock">Mock (sample responses)</option>
+      <option value="ollama">Local Ollama</option>
+      <option value="openai">OpenAI (cloud, /openai only)</option>
+    </select>
+    <p class="hint">Mode applies to model endpoints. /openai works in mock or OpenAI mode only. OpenAI mode sends your prompt to the cloud and requires a key.</p>
+    <label for="request">Request body (JSON)</label>
+    <textarea id="request" spellcheck="false"></textarea>
+    <button id="sample" type="button">Load sample</button>
+    <button id="send" type="button">Send request</button>
+    <p class="hint">For /test, first send the /train sample. Datasets are stored only until the server restarts.</p>
+  </div>
+  <div class="panel">
+    <h2>Response</h2>
+    <pre id="result" aria-live="polite">Choose an endpoint and send a request.</pre>
+  </div>
+  <script>
+    const samples = {
+      '/rag': { input: 'Explain retrieval-augmented generation.' },
+      '/codegen': { input: 'Write a function that sorts numbers.' },
+      '/bug': { input: 'Explain a NullPointerException in UserService.' },
+      '/nl2sql': { input: 'Find the average salary by department.' },
+      '/logs': { input: 'ERROR Disk full; WARN retrying job.' },
+      '/openai': { input: 'Explain embeddings in simple terms.' },
+      '/train': { id: 'faq', data: 'Office hours are 9am to 6pm, Monday to Friday.' },
+      '/test': { id: 'faq', input: 'What are your office hours?' },
+    };
+    const endpoint = document.getElementById('endpoint');
+    const mode = document.getElementById('mode');
+    const request = document.getElementById('request');
+    const result = document.getElementById('result');
+    const send = document.getElementById('send');
+    function loadSample() {
+      request.value = JSON.stringify(samples[endpoint.value] || {}, null, 2);
+      request.disabled = endpoint.value === '/health' || endpoint.value === '/presets';
+    }
+    endpoint.addEventListener('change', loadSample);
+    document.getElementById('sample').addEventListener('click', loadSample);
+    send.addEventListener('click', async () => {
+      send.disabled = true;
+      result.textContent = 'Sending...';
+      try {
+        const isGet = endpoint.value === '/health' || endpoint.value === '/presets';
+        const options = {};
+        if (!isGet) {
+          const body = JSON.parse(request.value);
+          if (!body || Array.isArray(body) || typeof body !== 'object') throw new Error('Request must be a JSON object');
+          if (endpoint.value !== '/train' && endpoint.value !== '/test') {
+            body.mode = mode.value;
+          }
+          options.method = 'POST';
+          options.headers = { 'Content-Type': 'application/json' };
+          options.body = JSON.stringify(body);
+        }
+        const response = await fetch(endpoint.value, options);
+        const text = await response.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          const type = response.headers.get('content-type') || 'unknown content type';
+          throw new Error(`The server returned non-JSON data (HTTP ${response.status}, ${type}). Start the Node.js server and open http://127.0.0.1:8000/ (or your configured PORT).`);
+        }
+        result.textContent = `HTTP ${response.status}\n${JSON.stringify(data, null, 2)}`;
+      } catch (error) {
+        result.textContent = `Error: ${error.message}`;
+      } finally {
+        send.disabled = false;
+      }
+    });
+    loadSample();
+  </script>
+</body>
+</html>
